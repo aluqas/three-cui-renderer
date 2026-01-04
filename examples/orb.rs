@@ -3,9 +3,10 @@ use ratatui::{prelude::*, style::Color};
 use std::io;
 use three_cui_renderer::{
     app,
-    core::Voxel,
+    core::{Voxel, SimpleScene},
     render::{
         RenderPipeline,
+        RenderArea,
         layers::{AsciiArtLayer, SamplingLayer},
         mappers::{Gradient, LuminanceRamp},
         target::RatatuiTarget,
@@ -212,17 +213,19 @@ fn main() -> io::Result<()> {
 
     app::run(move |app, frame| {
         let area = frame.size();
+        let render_area = RenderArea::new(area.x, area.y, area.width, area.height);
+
         // サンプラーにアスペクト比を渡すように変更
-        let sampler = |u, v, time| {
+        let sampler = SimpleScene::new(|u, v, time| {
             sample_orb_at(
                 u,
                 v,
                 time,
                 CHAR_ASPECT_RATIO * (area.width as f32 / area.height as f32),
             )
-        };
+        });
         // Use RatatuiTarget wrapper
         let mut target = RatatuiTarget::new(frame.buffer_mut(), area);
-        pipeline.execute(&mut target, area, app.time, &sampler);
+        pipeline.execute(&mut target, render_area, app.time, &sampler);
     })
 }

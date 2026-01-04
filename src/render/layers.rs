@@ -32,7 +32,7 @@ impl RenderLayer for SamplingLayer {
                 let v = -(((y as f32 + 0.5) / new_height as f32) * 2.0 - 1.0);
 
                 let index = y * area_width + x;
-                if let Some(voxel) = (ctx.scene_sampler)(u, v, ctx.time) {
+                if let Some(voxel) = ctx.scene.sample(u, v, ctx.time) {
                     ctx.working_buffer[index] = voxel.into();
                 } else {
                     // サンプリングされなかった場所はデフォルト値（黒）で埋める
