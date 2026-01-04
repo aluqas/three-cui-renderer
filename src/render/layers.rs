@@ -21,18 +21,22 @@ impl RenderLayer for SamplingLayer {
         let new_height = area_height * self.vertical_super_sampling as usize;
 
         // サンプリング層は最初に実行されることを想定し、working_bufferを適切なサイズで初期化する
-        ctx.working_buffer = vec![vec![Default::default(); area_width]; new_height];
+        // working_bufferはフラットなベクタ
+        ctx.working_buffer = vec![Default::default(); area_width * new_height];
+        ctx.buffer_width = area_width;
+        ctx.buffer_height = new_height;
 
         for y in 0..new_height {
             for x in 0..area_width {
                 let u = (x as f32 + 0.5) / area_width as f32 * 2.0 - 1.0;
                 let v = -(((y as f32 + 0.5) / new_height as f32) * 2.0 - 1.0);
 
+                let index = y * area_width + x;
                 if let Some(voxel) = (ctx.scene_sampler)(u, v, ctx.time) {
-                    ctx.working_buffer[y][x] = voxel.into();
+                    ctx.working_buffer[index] = voxel.into();
                 } else {
                     // サンプリングされなかった場所はデフォルト値（黒）で埋める
-                    ctx.working_buffer[y][x] = Default::default();
+                    ctx.working_buffer[index] = Default::default();
                 }
             }
         }
@@ -62,21 +66,22 @@ impl<C: CharMapper, L: ColorMapper> AsciiArtLayer<C, L> {
 
 impl<C: CharMapper, L: ColorMapper> RenderLayer for AsciiArtLayer<C, L> {
     fn process(&self, ctx: &mut RenderContext) {
-        let buffer_height = ctx.working_buffer.len();
-        if buffer_height == 0 { return; }
-        let buffer_width = ctx.working_buffer[0].len();
+        let buffer_width = ctx.buffer_width;
+        let buffer_height = ctx.buffer_height;
+        if buffer_width == 0 || buffer_height == 0 { return; }
 
         for y in 0..buffer_height {
             for x in 0..buffer_width {
-                let sample = &ctx.working_buffer[y][x];
+                let index = y * buffer_width + x;
+                let sample = &ctx.working_buffer[index];
                 let char_to_draw = self.char_mapper.map(sample);
                 
                 // 透明（空白）でなければ色を付ける
                 if char_to_draw != ' ' {
                     let color_to_draw = self.color_mapper.map(sample);
-                    let cell = ctx.output_buffer.get_mut(x as u16, y as u16);
-                    cell.set_char(char_to_draw);
-                    cell.set_fg(color_to_draw);
+                    // Use RenderTarget abstraction
+                    ctx.output_target.set_char(x as u16, y as u16, char_to_draw);
+                    ctx.output_target.set_fg(x as u16, y as u16, color_to_draw);
                 }
             }
         }

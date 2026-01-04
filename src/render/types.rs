@@ -1,13 +1,19 @@
 use crate::core::{HighSample, Voxel};
-use ratatui::{buffer::Buffer, layout::Rect};
+use crate::render::target::RenderTarget;
+use ratatui::layout::Rect;
 
 /// パイプライン全体で引き回される、描画に関するすべての情報を持つコンテキスト。
 pub struct RenderContext<'a> {
     pub area: Rect,
     pub time: f64,
     pub scene_sampler: &'a dyn Fn(f32, f32, f64) -> Option<Voxel>,
-    pub working_buffer: Vec<Vec<HighSample>>,
-    pub output_buffer: &'a mut Buffer,
+    /// フラットな作業バッファ。インデックスは `y * width + x` で計算される。
+    pub working_buffer: Vec<HighSample>,
+    /// バッファの幅
+    pub buffer_width: usize,
+    /// バッファの高さ
+    pub buffer_height: usize,
+    pub output_target: &'a mut dyn RenderTarget,
 }
 
 /// すべてのレンダリングレイヤーが実装すべきトレイト。
@@ -31,20 +37,23 @@ impl<'a> RenderPipeline<'a> {
 
     pub fn execute(
         &self,
-        output_buffer: &mut Buffer,
+        output_target: &mut dyn RenderTarget,
         area: Rect,
         time: f64,
         scene_sampler: &'a dyn Fn(f32, f32, f64) -> Option<Voxel>,
     ) {
-        let working_buffer =
-            vec![vec![HighSample::default(); area.width as usize]; area.height as usize];
+        let width = area.width as usize;
+        let height = area.height as usize;
+        let working_buffer = vec![HighSample::default(); width * height];
 
         let mut context = RenderContext {
             area,
             time,
             scene_sampler,
             working_buffer,
-            output_buffer,
+            buffer_width: width,
+            buffer_height: height,
+            output_target,
         };
 
         for layer in &self.layers {

@@ -3,11 +3,12 @@ use ratatui::{prelude::*, style::Color};
 use std::io;
 use three_cui_renderer::{
     app,
-    core::{Surface, Voxel},
+    core::Voxel,
     render::{
         RenderPipeline,
         layers::{AsciiArtLayer, SamplingLayer},
         mappers::{Gradient, LuminanceRamp},
+        target::RatatuiTarget,
     },
 };
 
@@ -220,6 +221,8 @@ fn main() -> io::Result<()> {
                 CHAR_ASPECT_RATIO * (area.width as f32 / area.height as f32),
             )
         };
-        pipeline.execute(frame.buffer_mut(), area, app.time, &sampler);
+        // Use RatatuiTarget wrapper
+        let mut target = RatatuiTarget::new(frame.buffer_mut(), area);
+        pipeline.execute(&mut target, area, app.time, &sampler);
     })
 }
