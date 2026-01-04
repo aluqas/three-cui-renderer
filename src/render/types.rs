@@ -1,13 +1,33 @@
-use crate::core::{HighSample, Voxel};
-use ratatui::{buffer::Buffer, layout::Rect};
+use crate::core::{HighSample, Scene};
+use crate::render::target::RenderTarget;
+
+/// 基本的なサイズ構造体 (ratatuiへの依存を避けるため)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenderArea {
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+}
+
+impl RenderArea {
+    pub fn new(x: u16, y: u16, width: u16, height: u16) -> Self {
+        Self { x, y, width, height }
+    }
+}
 
 /// パイプライン全体で引き回される、描画に関するすべての情報を持つコンテキスト。
 pub struct RenderContext<'a> {
-    pub area: Rect,
+    pub area: RenderArea,
     pub time: f64,
-    pub scene_sampler: &'a dyn Fn(f32, f32, f64) -> Option<Voxel>,
-    pub working_buffer: Vec<Vec<HighSample>>,
-    pub output_buffer: &'a mut Buffer,
+    pub scene: &'a dyn Scene,
+    /// フラットな作業バッファ。インデックスは `y * width + x` で計算される。
+    pub working_buffer: Vec<HighSample>,
+    /// バッファの幅
+    pub buffer_width: usize,
+    /// バッファの高さ
+    pub buffer_height: usize,
+    pub output_target: &'a mut dyn RenderTarget,
 }
 
 /// すべてのレンダリングレイヤーが実装すべきトレイト。
@@ -31,20 +51,23 @@ impl<'a> RenderPipeline<'a> {
 
     pub fn execute(
         &self,
-        output_buffer: &mut Buffer,
-        area: Rect,
+        output_target: &mut dyn RenderTarget,
+        area: RenderArea,
         time: f64,
-        scene_sampler: &'a dyn Fn(f32, f32, f64) -> Option<Voxel>,
+        scene: &'a dyn Scene,
     ) {
-        let working_buffer =
-            vec![vec![HighSample::default(); area.width as usize]; area.height as usize];
+        let width = area.width as usize;
+        let height = area.height as usize;
+        let working_buffer = vec![HighSample::default(); width * height];
 
         let mut context = RenderContext {
             area,
             time,
-            scene_sampler,
+            scene,
             working_buffer,
-            output_buffer,
+            buffer_width: width,
+            buffer_height: height,
+            output_target,
         };
 
         for layer in &self.layers {

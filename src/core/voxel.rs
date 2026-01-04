@@ -20,4 +20,5 @@ impl Default for Voxel {
 }
 
 /// Voxelのグリッド。`scene`モジュールによって生成され、`render`モジュールによって消費される。
-pub type Surface = Vec<Vec<Voxel>>;
+/// フラットなベクタとして保持する。
+pub type Surface = Vec<Voxel>;
